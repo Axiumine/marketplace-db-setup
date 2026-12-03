@@ -4,7 +4,8 @@ node_modules/
 
 # Yarn 4: local install state and cache. The project .yarnrc.yml is committed on purpose and
 # holds no credential; the negation keeps a global ignore of that name from hiding it.
-.yarn/
+.yarn/*
+!.yarn/patches/
 .pnp.*
 !.yarnrc.yml
 
