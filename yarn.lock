@@ -1393,7 +1393,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"bson@npm:^7.3.2":
+"bson@npm:^7.3.4":
   version: 7.3.4
   resolution: "bson@npm:7.3.4"
   checksum: 10c0/8bef34eec1892ca7e5d59c1c44cd807acdc42f5933ff93c47d8f3e3cfb822aeda86c73e01975599934029e06d7393ffb38bea8ed2683920f1c0cad6a5ccaa282
@@ -2181,7 +2181,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:^5.1.1"
     dotenv: "npm:^18.0.10"
     migrate-mongo: "npm:^14.0.7"
-    mongodb: "npm:^7.8.0"
+    mongodb: "npm:^7.10.0"
     mongodb-client-encryption: "npm:^7.2.2"
     redis: "npm:^6.3.1"
     vite: "npm:^8.3.8"
@@ -2279,12 +2279,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mongodb@npm:^7.8.0":
-  version: 7.9.1
-  resolution: "mongodb@npm:7.9.1"
+"mongodb@npm:^7.10.0":
+  version: 7.10.0
+  resolution: "mongodb@npm:7.10.0"
   dependencies:
     "@mongodb-js/saslprep": "npm:^1.5.0"
-    bson: "npm:^7.3.2"
+    bson: "npm:^7.3.4"
     mongodb-connection-string-url: "npm:^7.0.2"
   peerDependencies:
     "@aws-sdk/credential-providers": ^3.806.0
@@ -2309,7 +2309,7 @@ __metadata:
       optional: true
     socks:
       optional: true
-  checksum: 10c0/d62b1fe8db85301fbc31fb0b9777132643e10b93b477e6ffba449ea74f90af44a4d0e13179b23de450df6769319c316dd22967539c7427c47c45d812b09da74c
+  checksum: 10c0/8095acb7ffa15c3a1046544d9f224c97a0e62cad3ae54e0f7ea563e428b7b0d21a04e40554b76a1e3b36388d9f94b0085be946faef62feab6d61db0cf876661b
   languageName: node
   linkType: hard
 
