@@ -11,8 +11,13 @@ yarn semgrep        # human-readable report
 yarn semgrep:ci     # nonzero exit on findings + SARIF (semgrep.sarif)
 ```
 
-Both wrap `docker run … semgrep/semgrep:1.172.0 …` — nothing to install locally.
-Output is written as your own UID (`-u`), so no root-owned files.
+Both go through `scripts/semgrep-docker.sh`, which runs `docker run … semgrep/semgrep:1.190.0@sha256:…` —
+nothing to install locally.
+The wrapper is the one place the image is pinned (tag and digest) and the one place that picks the
+container user (`-u`): your own UID:GID on a rootful Docker daemon, so no root-owned files, and `0:0` on a
+ROOTLESS daemon such as the org runner `pcgio-org-ci`, where the host user is already root inside the container
+and any other uid cannot write `semgrep.sarif` to the bind mount. `SEMGREP_DOCKER_USER=<uid:gid>` overrides
+the detection.
 
 ## Layout
 
@@ -39,7 +44,7 @@ the full grep-and-decide record.
 ## Provenance / reproducibility
 
 - Vendored from `https://semgrep.dev/c/p/<pack>` on **2026-08-01**.
-- Semgrep engine pinned to **`semgrep/semgrep:1.172.0`**.
+- Semgrep engine pinned to **`semgrep/semgrep:1.190.0`**, by digest, in `scripts/semgrep-docker.sh`.
 - The committed YAML is a frozen snapshot — the registry can change server-side,
   so scans use these files, not the live registry. To update deliberately:
   `./vendor/refresh.sh`, then review `git diff` and commit.
@@ -57,7 +62,7 @@ the full grep-and-decide record.
 ## `.mts` limitation — does NOT apply here, and why the scripts still differ from the services'
 
 The platform-wide caveat (see any backend service's `semgrep/README.md`) is that
-**Semgrep 1.172.0 does not recognize the `.mts` / `.cts` extension**, so a
+**Semgrep 1.190.0 does not recognize the `.mts` / `.cts` extension** (1.172.0 did not either), so a
 `.mts` file is treated as generic and every TypeScript/JavaScript rule is
 silently skipped unless the scripts work around it. That limitation is about
 the extension, not the platform, and it is real for the nine backend services
