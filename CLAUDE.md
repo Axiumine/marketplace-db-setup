@@ -32,11 +32,9 @@ every database that has run these migrations, in the same piece of work. Authori
 migration shape: [`REPO.md`](./REPO.md).
 
 ⚠️ **NEVER run the mutation gate by hand, in any form** — not `yarn test:mutation`, not `npx stryker run`.
-It is **hook-only**: `pre-push` calls it and nothing else does, not to check a change, not before a
+It is **CI-only**: `.github/workflows/gates.yml` runs it and no git hook does, not to check a change, not before a
 commit, not to confirm a survivor is fixed. The threshold stays 100 regardless; reproduce a survivor by
 hand-applying the mutant and running `yarn test`. Why an on-demand run is never the answer: [`REPO.md`](./REPO.md).
-⚠️ Since ADR-055 the script has a second caller, `.github/workflows/gates.yml`, which runs it on
-every pull request — two callers, both automated, and a hand is neither.
 
 ⚠️ **Never lower a coverage or mutation threshold, and never remove a gate.** 100% on all four coverage
 metrics, mutation score 100. A commit that needs a threshold lowered needs a test instead.
@@ -63,7 +61,6 @@ it is an admin-run runbook, not application code.
 
 ## Gates
 
-commit → secret guard, coverage, Qodana. push → trivy (dependency advisories), coverage, mutation,
-Qodana. All blocking, and a docs-only commit skips the last two. ⚠️ A reachable MongoDB is therefore a
-prerequisite for **committing**, not only for pushing. Mechanics, bypasses and the Qodana exclusions:
+commit → main-branch and secret guards; there is no `pre-push` hook. CI (`gates.yml`) → semgrep, trivy,
+coverage, mutation; Qodana on a `v*` tag. Mechanics, bypasses and the Qodana exclusions:
 [`REPO.md`](./REPO.md).

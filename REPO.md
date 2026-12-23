@@ -22,7 +22,7 @@ the human-facing document.
 moved every value identical across the sixteen repos into `.env.shared` at the workspace root, exported by
 one root `.envrc` that [direnv](https://direnv.net) loads. The list above says what the code **reads**,
 never where the value lives, and `../../scripts/env-diff.sh` is what reports the difference — a key the
-layer supplies prints `SHARED`, one nothing supplies prints `MISSING`. Two consequences land here:
+layer supplies prints `SHARED`, one nothing supplies prints `MISSING`. One consequence lands here:
 
 - ⚠️ **A shell without the direnv hook loads none of it, and says nothing.** `dotenv` then finds this
   repo's `.env` alone — the half that did *not* move — and the suite dies naming one absent key,
@@ -33,13 +33,8 @@ layer supplies prints `SHARED`, one nothing supplies prints `MISSING`. Two conse
   instead — **`direnv exec . yarn test:cov`** — which walks up to the workspace-root `.envrc` (this repo
   has none of its own) and evaluates it for that one command, needing no hook at all. `direnv allow`,
   once per machine, is what makes the hooked form work.
-- ⚠️ **The git hooks inherit the shell that ran `git commit`.** `pre-commit`'s second gate is
-  `yarn test:cov`, and `pre-push` runs that plus Stryker (see *The hooks* below), so from a non-hooked
-  shell they fail on the environment rather than on the diff while the message blames the suite.
-  `direnv exec . git commit …` and `direnv exec . git push` are the fix. A docs-only commit skips that
-  gate altogether, so the problem stays hidden until the next commit that touches a source file.
 
-⚠️ **Never answer either of those by copying a shared key back into this repo's `.env`.** The layer wins —
+⚠️ **Never answer that by copying a shared key back into this repo's `.env`.** The layer wins —
 `dotenv` does not overwrite an exported variable — so the copy is dead text wherever the hook is loaded and
 a second source of truth everywhere else. That is `RISK_REGISTER` **R04** being manufactured by hand.
 
@@ -110,22 +105,9 @@ change to `migrations/`; run `yarn test` to confirm them on a real database rath
 It is fast — about a second — so a long run means something is wrong, not that the suite is heavy.
 
 ⚠️ **`yarn test:unit` is that same suite minus the replay** — five files, 50 tests, no MongoDB anywhere
-in it — and it exists for one caller: `.github/workflows/gates.yml`, which has no replica set to replay
-against. It carries no coverage gate, because the statements only the replay reaches would fail one: on a
-runner the replay skips itself, the suite still reports green, and the report lands twenty statements and
-six functions short. The threshold itself is untouched, and `pre-push` still measures it here, where the
-database is.
-
-⚠️ **`yarn test:mutation:ci` is the mutation gate in the same position, and `stryker.ci.config.mjs` is the
-only reason it can run at all on a runner.** `mutate` in the real config covers `migrations/**`, which
-migrate-mongo replays against a real database or not at all, so on a runner 60 of the 943 mutants come back
-survived — 56 of them in `20260301000600-seed-demo.js` — and the gate reads 85.68 against a break threshold
-of 100. The CI config drops those patterns and `lib/encryption.js` with them, leaving 582 mutants that the
-first run killed with no database present: `lib/schemas/**`, `lib/keygrip.js`, `lib/mongoUrl.js`,
-`migrate-mongo-config.js`. It inherits everything else from `stryker.config.mjs` by spreading it, and throws
-if the pattern it removes is ever renamed there. The break threshold is still 100 in both, and `pre-push`
-still runs the full config. ⚠️ Like `test:mutation`, neither script is ever started by hand: the callers are
-`.githooks/pre-push` and `.github/workflows/gates.yml`, and that is the whole list.
+in it. It carries no coverage gate, because the statements only the replay reaches would fail one. CI does not
+use it: `.github/workflows/gates.yml` starts a throwaway MongoDB replica set (`.github/tools/ci-datastores.sh`)
+and runs the full `yarn test:cov` and `yarn test:mutation`.
 
 ### When it goes wrong
 
@@ -232,8 +214,8 @@ this one.
 
 The repo sits at **100% statements / branches / functions / lines** and a **100 mutation score**. Coverage
 is gated in `vitest.config.mjs` (`thresholds: { 100: true }`), in `qodana.yaml` (`testCoverageThresholds`)
-and in both hooks; mutation is gated in `stryker.config.mjs` (`thresholds.break: 100`) and in
-`.githooks/pre-push`.
+and in CI (`.github/workflows/gates.yml`); mutation is gated in `stryker.config.mjs` (`thresholds.break: 100`)
+and in the same workflow.
 
 ⚠️ **The two measure different things and the gap here was enormous.** Coverage asks whether a line ran;
 mutation asks whether a test would have *failed* had it been wrong. This repo sat at 100% coverage and
@@ -280,33 +262,28 @@ consecutive runs confirm it.
 
 ## The hooks
 
-`.githooks/pre-push` is five blocking gates: trivy (dependency advisories over `yarn.lock`, HIGH and
-CRITICAL, production tree only), `yarn test:cov` (the replay at 100% on every metric),
-`yarn test:mutation` (Stryker at 100), then Qodana (`./qodana.sh`). Not lint — that is the one omission
-left, and the hook's own header argues it.
+`.githooks/pre-commit` is the main-branch guard and the secret guard, with the env-line and `yarn.lock` registry
+checks, and nothing else; there is no `pre-push` hook. The gates run in CI, `.github/workflows/gates.yml`, against
+a throwaway MongoDB replica set (`.github/tools/ci-datastores.sh`): semgrep, trivy (dependency advisories over
+`yarn.lock`, HIGH and CRITICAL, production tree only), `yarn test:cov` (the replay at 100% on every metric),
+`yarn test:mutation` (Stryker at 100), then Qodana on a `v*` tag. Not lint: this repo has none by design
+(ADR-024). Committing and pushing need no reachable MongoDB.
 
-⚠️ **The trivy gate is new, and it is there because Qodana's dependency check does not report.** What
+⚠️ **Trivy is there because Qodana's dependency check does not report.** What
 Qodana runs is `VulnerableLibrariesLocal`, an offline heuristic that queries no advisory feed and answers
 zero on every repo on this platform; the class that does query one is bundled with the image and is in no
 profile — which is why the SCA line has left this repo's gate descriptions. Trivy reads `yarn.lock`
-natively, suppresses devDependencies and blocks on HIGH or CRITICAL. It is first because it is by far the
-cheapest gate here and needs neither node nor a reachable MongoDB. Bypass for a Docker or network outage,
-never for a finding: `SKIP_TRIVY=1 git push`.
+natively, suppresses devDependencies and blocks on HIGH or CRITICAL.
 
-`.githooks/pre-commit` is the secret guard, then that same coverage gate, then that same scan, and the last
-two only when a staged path can move their verdict — sources, the dependency manifests, the scan and test
-configs, the hooks. A docs-only commit skips both. ⚠️ That makes a **reachable MongoDB a prerequisite for
-committing**, not only for pushing.
-
-⚠️ **The mutation gate is new, and both this project and that header used to argue it could not exist.**
+⚠️ **The mutation gate is new, and both this project and the old `pre-push` header used to argue it could not exist.**
 The claim was that mutating a migration means mutating an immutable, already-applied file, so a survivor
 there has no legal fix. That confuses the subject of the edit: a surviving mutant in a migration says the
 **test suite** does not notice that migration being wrong, and the fix is an assertion in `test/`, which
 nothing forbids.
 
-### Why `yarn test:mutation` is hook-only
+### Why `yarn test:mutation` is CI-only
 
-This does not weaken anything: the threshold stays 100, `pre-push` still blocks, and no survivor is ever
+This does not weaken anything: the threshold stays 100, the CI `gates` check still blocks, and no survivor is ever
 answered by lowering a number. What changes is **who starts the run**. A full pass costs tens of minutes
 and holds the whole machine at 28 workers while it lasts, so an on-demand run is time taken from the
 person waiting for the work.
@@ -314,33 +291,23 @@ person waiting for the work.
 Go through the package script if a run is ever authorised — never `npx stryker run`, which skips whatever
 the script sets up around it.
 
-A survivor is answered by writing the test it names and letting the next push run the gate. If a mutant
+A survivor is answered by writing the test it names and letting the next CI run prove it. If a mutant
 has to be reproduced first, apply it by hand in the source and run `yarn test` — that is seconds, it
 names the tests that should have failed, and it costs nobody the machine.
 
-Both scans pass `SKIP_TESTS=1`, exactly as the other thirteen sub-repos do — the flag tells `qodana.sh` to
-read the `coverage/lcov.info` the preceding gate just wrote instead of regenerating it. Reuse is not only
-about the replay it saves: `qodana.sh` regenerates coverage as `yarn test:cov || true`, which swallows the
-exit code, so taking the report from the blocking gate is what keeps a threshold failure loud.
+The `qodana` job reads the `coverage/lcov.info` the `gates` job uploads. For a manual scan, run `yarn test:cov`
+first and pass `SKIP_TESTS=1`: `qodana.sh` regenerates coverage as `yarn test:cov || true`, which swallows the
+exit code, so taking the report from the blocking run is what keeps a threshold failure loud.
 
-Ahead of the migration gate each hook selects node, reading `engines.node` from `package.json` and switching
-via nvm. Yarn 4 does not enforce `engines` (yarn classic's check was a hard exit 1, and nothing took over), so
-this selection is the only enforcement: without it a push from a shell on the machine default node runs the
-gate on the wrong runtime, and fails, if it fails, under the gate's own banner. Every repo's
-`pre-push` carries the same block; `pre-commit` here carries it too now — it used to skip it, correctly,
-while `qodana.sh` was the only thing it ran (the linter runs in a container and calls neither node nor
-yarn).
+Bypass: `git commit --no-verify` (the whole hook).
 
-Bypasses, in order of bluntness: `SKIP_QODANA=1` (scan only — coverage and mutation still run) ·
-`git commit --no-verify` / `git push --no-verify` (the whole hook).
+### Why Qodana runs at tag release only
 
-### Why Qodana runs in both hooks
-
-**`git merge --no-ff` never fires `pre-commit`** — git runs that hook for `git commit` only — so the merge
-commit, the one revision that actually reaches origin, is the single commit no pre-commit scan ever sees.
-The second reason is Qodana Cloud, which files every report under the branch it ran on; pre-commit only ever
-stands on the feature branch, so a repo gated there alone never produces a `main`-tagged report for the
-baseline to compare against.
+Qodana runs once per release (2026-12-23): the `qodana` job of `.github/workflows/gates.yml`, on a `v*` tag, after
+`gates`, reading the `coverage/lcov.info` that job uploaded. It takes `QODANA_TOKEN` from Infisical (project
+`marketplace`, folder `/<repo name>`) with the job's OIDC token. No hook runs it. For a manual scan, put a
+`QODANA_TOKEN` in `.env` or export it, run `yarn test:cov`, then `SKIP_TESTS=1 ./qodana.sh`: the script alone
+regenerates coverage and swallows a test failure.
 
 ### The `setup/mongodb.js` exclusions
 
@@ -397,7 +364,7 @@ state per collection to compare, in one direction.
 | `test/` | Six vitest suites — the migration replay plus five unit suites. Layout and traps: above, in this file. |
 | `vitest.config.mjs` · `vitest.mutation.config.mjs` · `stryker.config.mjs` | Suite configs. Coverage gated at 100% on every metric; Stryker `thresholds.break: 100`, `concurrency: 1` (one real database). |
 | `qodana.yaml` / `qodana.sh` | Scan config and runner. Critical 0 / high 0, coverage 100 total / 100 fresh, license check. Its vulnerable-dependency inspection is an offline heuristic that reports nothing — advisories are the trivy gate's job. |
-| `.githooks/pre-commit` · `pre-push` | Gates. What runs when, and why: above, in this file. |
+| `.githooks/pre-commit` · `.github/workflows/gates.yml` | Guards and gates. What runs when, and why: above, in this file. |
 | `env` | Committed template for `.env`. `.env` itself is gitignored — dev Mongo credentials. |
 | `setup/mongodb.js` · `setup/redis.txt` | Manual one-off runbooks (DB users, dump/restore, Redis ACL). **Gitignored** — they hold real users, passwords and internal hostnames. A clone does not get them. |
 
