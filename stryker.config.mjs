@@ -37,7 +37,7 @@ export default {
 	concurrency: 1,
 	timeoutMS: 60000,
 	// Mutation score is a push gate. `break` fails the run (exit 1) below this score, which is what
-	// .githooks/pre-push keys off. Never lower it to make a run pass — add the missing assertion.
+	// the CI gate (gates.yml) keys off. Never lower it to make a run pass — add the missing assertion.
 	thresholds: { high: 100, low: 95, break: 100 },
 	/**
 	 * Scan and coverage output, copied into the sandbox for no reason. Stryker's always-ignored list
