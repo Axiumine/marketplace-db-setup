@@ -29,3 +29,7 @@ scripts/coverage-audit.mjs
 # Prose, not source. The README beside the shared `$jsonSchema` shapes, which those schemas point at
 # for the one judgement no program can make: which fields are personal (ADR-029).
 lib/schemas/README.md
+
+# Shell, not JavaScript: v8 cannot instrument it, so it is never in the report. What it decides (the container
+# user, the pinned image, the arguments) is tested by test/semgrepDocker.test.mjs against a stand-in docker.
+scripts/semgrep-docker.sh
