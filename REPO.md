@@ -295,9 +295,8 @@ A survivor is answered by writing the test it names and letting the next CI run 
 has to be reproduced first, apply it by hand in the source and run `yarn test` — that is seconds, it
 names the tests that should have failed, and it costs nobody the machine.
 
-The `qodana` job reads the `coverage/lcov.info` the `gates` job uploads. For a manual scan, run `yarn test:cov`
-first and pass `SKIP_TESTS=1`: `qodana.sh` regenerates coverage as `yarn test:cov || true`, which swallows the
-exit code, so taking the report from the blocking run is what keeps a threshold failure loud.
+The `qodana` job reads the `coverage/lcov.info` the `gates` job uploads, so a threshold
+failure stays loud in that blocking run.
 
 Bypass: `git commit --no-verify` (the whole hook).
 
@@ -305,9 +304,7 @@ Bypass: `git commit --no-verify` (the whole hook).
 
 Qodana runs once per release (2026-12-23): the `qodana` job of `.github/workflows/gates.yml`, on a `v*` tag, after
 `gates`, reading the `coverage/lcov.info` that job uploaded. It takes `QODANA_TOKEN` from Infisical (project
-`marketplace`, folder `/<repo name>`) with the job's OIDC token. No hook runs it. For a manual scan, put a
-`QODANA_TOKEN` in `.env` or export it, run `yarn test:cov`, then `SKIP_TESTS=1 ./qodana.sh`: the script alone
-regenerates coverage and swallows a test failure.
+`marketplace`, folder `/<repo name>`) with the job's OIDC token. No hook runs it and nothing runs it by hand (ADR-065).
 
 ### The `setup/mongodb.js` exclusions
 
@@ -363,7 +360,7 @@ state per collection to compare, in one direction.
 | `scripts/seedKeygrip.js` | `yarn seed:keygrip` — the admin entry point for the above: connection, the `--force` flag, and what is printed (version and fingerprint, never a key). ⚠️ **Never wire it into a service's boot.** |
 | `test/` | Six vitest suites — the migration replay plus five unit suites. Layout and traps: above, in this file. |
 | `vitest.config.mjs` · `vitest.mutation.config.mjs` · `stryker.config.mjs` | Suite configs. Coverage gated at 100% on every metric; Stryker `thresholds.break: 100`, `concurrency: 1` (one real database). |
-| `qodana.yaml` / `qodana.sh` | Scan config and runner. Critical 0 / high 0, coverage 100 total / 100 fresh, license check. Its vulnerable-dependency inspection is an offline heuristic that reports nothing — advisories are the trivy gate's job. |
+| `qodana.yaml` | Scan config, run by the CI `qodana` job. Critical 0 / high 0, coverage 100 total / 100 fresh, license check. Its vulnerable-dependency inspection is an offline heuristic that reports nothing — advisories are the trivy gate's job. |
 | `.githooks/pre-commit` · `.github/workflows/gates.yml` | Guards and gates. What runs when, and why: above, in this file. |
 | `env` | Committed template for `.env`. `.env` itself is gitignored — dev Mongo credentials. |
 | `setup/mongodb.js` · `setup/redis.txt` | Manual one-off runbooks (DB users, dump/restore, Redis ACL). **Gitignored** — they hold real users, passwords and internal hostnames. A clone does not get them. |

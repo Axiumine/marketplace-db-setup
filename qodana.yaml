@@ -5,7 +5,7 @@
 version: "1.0"
 
 # Full Ultimate inspection set: code quality + SAST / taint dataflow.
-# Ultimate & Ultimate Plus features unlock via QODANA_TOKEN (see .env, run via ./qodana.sh).
+# Ultimate & Ultimate Plus features unlock via QODANA_TOKEN, which the CI `qodana` job reads from Infisical.
 profile:
   name: qodana.recommended
 
@@ -72,8 +72,7 @@ licenseRules:
 # and the URL assembly, every one of them a real path with a real way to be wrong. The repo
 # sits at 100% on all four metrics, like the other thirteen.
 #
-# The lcov it reads comes from `yarn test:cov` — qodana.sh runs it, or reuses the report
-# the calling hook just wrote when SKIP_TESTS=1.
+# The lcov it reads comes from `yarn test:cov`, run by the CI `gates` job.
 failureConditions:
   severityThresholds:
     critical: 0
